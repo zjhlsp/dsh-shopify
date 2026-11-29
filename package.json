@@ -35,6 +35,7 @@
     "README.md",
     "docs/acceptance.md",
     "docs/validation.md",
-    ".env.example"
+    ".env.example",
+    "docs/harness-quickstart.md"
   ]
 }

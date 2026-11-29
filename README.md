@@ -71,6 +71,8 @@ npm run doctor
 
 ## 接入 DeepSeek Harness
 
+本机桌面版配置已添加 Shopify MCP。直接试用见 [Harness 快速验收](docs/harness-quickstart.md)。
+
 先运行 `npm run build`。在 Harness 的设置中添加一个 **stdio MCP 服务**：
 
 | 配置 | 本机值 |
@@ -81,7 +83,7 @@ npm run doctor
 
 迁移机器后，用 `command -v node` 确认 Node 路径并修改项目路径。
 
-如果通过 DSH 插件配置管理服务，将 [examples/dsh-mcp.yaml](examples/dsh-mcp.yaml) 的条目合并进当前配置。它使用官方 `@deepseek-ai/dsh-mcp-client`。不要覆盖其他插件条目，不要把凭据写进 YAML。
+如果通过 DSH 配置文件管理服务，参考 [examples/dsh-desktop.patch.yml](examples/dsh-desktop.patch.yml)，将 `servers.shopify` 合并到已有 `mcp-manager` 配置，保留其他服务。CLI 的 `--patch` 参数使用 [examples/dsh-tool.patch.yml](examples/dsh-tool.patch.yml) 中的 `insert` 形式。原始 [examples/dsh-mcp.yaml](examples/dsh-mcp.yaml) 是插件条目示例，不是直接可传给 `--patch` 的补丁列表。不要把凭据写进 YAML。
 
 [examples/mcp.json](examples/mcp.json) 供支持 `mcpServers` JSON 格式的其他客户端参考，**不是 DSH 的 YAML 配置格式**。
 
@@ -104,7 +106,7 @@ npm run doctor
 
 模型会从 status 返回的店铺本地日期推导明确日期再调用查询；服务端不依赖电脑时区。
 
-官方配置参考：[DSH MCP client](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md)。DSH 仍在快速演进，本轮未修改全局 DSH 配置。
+官方配置参考：[DSH MCP client](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md)。DSH 仍在快速演进；本机只修改 Desktop profile 并保留了备份，没有修改所有 profile 共用的全局补丁。
 
 ## 工具参数示例
 

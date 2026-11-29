@@ -1,0 +1,14 @@
+# Desktop/Web profile override for an otherwise unconfigured MCP manager.
+# If you already have MCP servers, merge the shopify entry into their map.
+- id: mcp-manager
+  config:
+    servers:
+      shopify:
+        transport: stdio
+        command: /opt/homebrew/bin/node
+        args:
+          - /Users/jacob/Workspace/project/dsh/dsh-shopify/dist/cli.js
+          - serve
+          - --env-file
+          - /Users/jacob/Workspace/project/dsh/dsh-shopify/.env
+        toolCallTimeoutMs: 120000

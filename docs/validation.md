@@ -45,3 +45,12 @@
 - 以上核对是 API 查询之间的一致性验证，尚未人工比对 Shopify 后台可视报表。
 - 尚未完成 Harness 中的大模型端到端会话验收。
 - 不声称已验证多店铺、公开应用、OAuth、广告归因或付费需求。
+
+## Harness 桌面接入（2026-11-29）
+
+- 找到本机 `/Applications/DeepSeek Harness.app`，安装版本 `0.2.2-rc.5`，使用其自带 CLI 验证配置组合。
+- Desktop profile 的现有模型和界面设置得到保留；增加 `mcp-manager.config.servers.shopify`，原文件备份到项目 `.local/desktop-cordis.before-shopify.yml`。
+- 确认桌面 Host 启动了本项目编译后的 MCP 子进程。配置中没有嵌入 Token。
+- 额外 headless 测试在默认 API 路由报 `MISSING_CREDENTIAL`，使用桌面版相同账号模型选择后报 `ACCOUNT_SIGN_IN_REQUIRED`。没有复制账号凭据或修改账号验证策略。
+- 界面控制工具返回 `Computer Use permissions are not granted`。未绕过系统界面控制权限；无法自动发送桌面验收对话。
+- 已准备 `docs/harness-quickstart.md`，包含第一条查询、周期比较追问和排查步骤。桌面模型工具调用和最终答案的人工验收仍待完成。
