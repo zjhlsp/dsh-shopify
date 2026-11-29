@@ -2,8 +2,9 @@ import type { Config } from './config.js';
 import { metrics as catalogMetrics } from './catalog.js';
 import { AppError, safeError } from './errors.js';
 import { buildQuery, compareSchema, localDate, querySchema, validatePeriod, type Period } from './query.js';
-import { contributions, numberValue, summarize } from './comparison.js';
+import { contributions, summarize } from './comparison.js';
 import { ShopifyClient, type Row, type ShopContext } from './shopify.js';
+import { validateReport } from './report.js';
 
 export type QueryResult = {
   rows: Row[];
@@ -14,6 +15,13 @@ export type QueryResult = {
     includesToday: boolean; possiblyTruncated: boolean; noData: boolean; warnings: string[];
   };
 };
+
+function requireCompatibleEvidence(reference: QueryResult['meta'], candidate: QueryResult['meta']): void {
+  if (reference.shop !== candidate.shop || reference.currency !== candidate.currency ||
+      reference.timezone !== candidate.timezone || reference.apiVersion !== candidate.apiVersion) {
+    throw new AppError('INCOMPATIBLE_EVIDENCE', '比较所用报表的店铺、币种、时区或 API 版本发生变化，不能混合计算；请确认店铺设置后刷新。');
+  }
+}
 
 export class AnalyticsService {
   private contextCache?: { value: ShopContext; expires: number };
@@ -39,7 +47,9 @@ export class AnalyticsService {
     let reports: { available: boolean; error?: ReturnType<typeof safeError> };
     try {
       this.requireReports(context);
-      await this.client.run(buildQuery(querySchema.parse({ period: { start: yesterday, end: yesterday }, metrics: ['net_sales'] })), signal);
+      const input = querySchema.parse({ period: { start: yesterday, end: yesterday }, metrics: ['net_sales'] });
+      const probe = await this.client.run(buildQuery(input), signal);
+      validateReport(probe.table, input);
       reports = { available: true };
     } catch (error) { reports = { available: false, error: safeError(error) }; }
     return {
@@ -64,16 +74,7 @@ export class AnalyticsService {
       return { ...structuredClone(cached.result), meta: { ...structuredClone(cached.result.meta), cached: true, servedAt: this.clock().toISOString() } };
     }
     const { table, hasWarnings } = await this.client.run(query, signal);
-    const required = [...input.metrics, ...(input.groupBy === 'total' ? [] : [input.groupBy])];
-    const columns = new Set(table.columns.map((column) => column.name));
-    if (required.some((name) => !columns.has(name))) throw new AppError('INVALID_RESPONSE', '报表缺少请求的指标或维度列。');
-    if (input.groupBy === 'total' && table.rows.length > 1) throw new AppError('INVALID_RESPONSE', '全店汇总返回了多行，无法识别总额。');
-    const rows = table.rows.map((row) => {
-      if (required.some((name) => !(name in row))) throw new AppError('INVALID_RESPONSE', '报表行缺少请求的字段。');
-      // Validate numeric cells, while retaining null as explicitly unknown for queries.
-      for (const metric of input.metrics) if (row[metric] !== null) numberValue(row[metric]);
-      return Object.fromEntries(required.map((name) => [name, row[name]!])) as Row;
-    });
+    const rows = validateReport(table, input);
     const includesToday = input.period.end === today;
     const possiblyTruncated = input.groupBy !== 'total' && rows.length >= input.limit;
     const warnings = ['查询时间不代表 Shopify 数据更新完成时间；源数据水位未知。'];
@@ -105,12 +106,16 @@ export class AnalyticsService {
     const base = { metrics: input.metrics, fresh };
     const current = await this.query({ ...base, period: input.current }, signal);
     const previous = await this.query({ ...base, period: input.previous }, signal);
+    requireCompatibleEvidence(current.meta, previous.meta);
     const summary = summarize(current.rows, previous.rows, input.metrics);
     const evidence = [current.meta, previous.meta];
     let breakdown: ReturnType<typeof contributions> | undefined;
     if (input.groupBy) {
       const groupedCurrent = await this.query({ ...base, period: input.current, groupBy: input.groupBy, limit: 1000 }, signal);
       const groupedPrevious = await this.query({ ...base, period: input.previous, groupBy: input.groupBy, limit: 1000 }, signal);
+      requireCompatibleEvidence(current.meta, groupedCurrent.meta);
+      requireCompatibleEvidence(current.meta, groupedPrevious.meta);
+      if (groupedCurrent.meta.noData || groupedPrevious.meta.noData) throw new AppError('INCOMPLETE_BREAKDOWN', '某个周期没有返回分组行；净额为零不能证明没有正负抵消的活动，已停止贡献计算。可仅比较全店总额。');
       if (groupedCurrent.meta.possiblyTruncated || groupedPrevious.meta.possiblyTruncated) throw new AppError('INCOMPLETE_BREAKDOWN', '维度数据达到 1000 行上限，无法证明完整性；请改用销售渠道、配送国家或仅比较全店总额。');
       breakdown = contributions(groupedCurrent.rows, groupedPrevious.rows, summary, input.groupBy, input.metrics, input.limit);
       evidence.push(groupedCurrent.meta, groupedPrevious.meta);

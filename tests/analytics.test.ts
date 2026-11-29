@@ -174,3 +174,78 @@ test('Shopify version fallback and mismatched shop identity fail explicitly', as
   } }));
   await assert.rejects(wrongShop.context(), { code: 'SHOP_MISMATCH' });
 });
+
+test('comparisons reject currency or timezone changes between evidence queries', async () => {
+  for (const [field, changed] of [['currencyCode', 'CAD'], ['ianaTimezone', 'Asia/Shanghai']] as const) {
+    let contexts = 0;
+    const fetcher: typeof fetch = async (_url, init) => {
+      const request = JSON.parse(String(init?.body));
+      if (request.query.includes('DshShopContext')) {
+        const body = await contextResponse().json();
+        if (++contexts > 1) body.data.shop[field] = changed;
+        return jsonResponse(body);
+      }
+      return tableResponse([{ net_sales: '100' }]);
+    };
+    const service = new AnalyticsService(new ShopifyClient(config, fetcher), config, () => now);
+    await assert.rejects(service.compare({ current, previous, metrics: ['net_sales'], fresh: true }), { code: 'INCOMPATIBLE_EVIDENCE' });
+  }
+});
+
+test('contributions reject a currency change even if it occurs only at the breakdown step', async () => {
+  let contexts = 0;
+  const fetcher: typeof fetch = async (_url, init) => {
+    const request = JSON.parse(String(init?.body));
+    if (request.query.includes('DshShopContext')) {
+      const body = await contextResponse().json();
+      if (++contexts > 2) body.data.shop.currencyCode = 'CAD';
+      return jsonResponse(body);
+    }
+    return request.variables.query.includes('GROUP BY')
+      ? tableResponse([{ product_id: '1', net_sales: '100' }])
+      : tableResponse([{ net_sales: '100' }]);
+  };
+  const service = new AnalyticsService(new ShopifyClient(config, fetcher), config, () => now);
+  await assert.rejects(service.compare({ current, previous, metrics: ['net_sales'], groupBy: 'product_id' }), { code: 'INCOMPATIBLE_EVIDENCE' });
+});
+
+test('empty breakdown is not proof that net-zero totals contain no offsetting activity', async () => {
+  const { service } = setup((query) => {
+    const isCurrent = query.includes('SINCE 2026-11-08');
+    if (!query.includes('GROUP BY')) return tableResponse([{ net_sales: isCurrent ? '0' : '100' }]);
+    return isCurrent ? tableResponse([], ['product_id', 'net_sales']) : tableResponse([{ product_id: 'A', net_sales: '100' }]);
+  });
+  await assert.rejects(service.compare({ current, previous, metrics: ['net_sales'], groupBy: 'product_id' }), { code: 'INCOMPLETE_BREAKDOWN' });
+});
+
+test('money must be a decimal string before JSON parsing can lose precision', async () => {
+  for (const value of ['123456789012345.68', '123456789012345.67', '100', '0.1']) {
+    const { service } = setup(() => new Response(`{"data":{"shopifyqlQuery":{"parseErrors":[],"tableData":{"columns":[{"name":"net_sales","dataType":"MONEY","displayName":"Net sales"}],"rows":[{"net_sales":${value}}]}}}}`, { headers: { 'Content-Type': 'application/json' } }));
+    await assert.rejects(service.query({ period: current, metrics: ['net_sales'] }), { code: 'INVALID_METRIC' });
+  }
+});
+
+test('safe integer counts become decimal strings and fractional counts fail', async () => {
+  const { service } = setup(() => tableResponse([{ orders: 3 }]));
+  assert.equal((await service.query({ period: current, metrics: ['orders'] })).rows[0]?.orders, '3');
+  for (const orders of [2.5, '2.5', 9007199254740992]) {
+    const invalid = setup(() => tableResponse([{ orders }]));
+    await assert.rejects(invalid.service.query({ period: current, metrics: ['orders'] }), { code: 'INVALID_METRIC' });
+  }
+});
+
+test('doctor validates probe columns and numeric cells using the real query contract', async () => {
+  for (const rows of [[{ orders: '3' }], [{ net_sales: 'NaN' }]]) {
+    const { service } = setup(() => tableResponse(rows));
+    assert.equal((await service.status()).reports.available, false);
+  }
+  const empty = setup(() => tableResponse([], ['net_sales']));
+  assert.equal((await empty.service.status()).reports.available, true);
+});
+
+test('rankings reject unsafe numeric product IDs and preserve string IDs exactly', async () => {
+  const bad = setup(() => tableResponse([{ product_id: 9007199254740993, net_sales: '1' }]));
+  await assert.rejects(bad.service.query({ period: current, metrics: ['net_sales'], groupBy: 'product_id' }), { code: 'INVALID_RESPONSE' });
+  const good = setup(() => tableResponse([{ product_id: '9007199254740993', net_sales: '1' }]));
+  assert.equal((await good.service.query({ period: current, metrics: ['net_sales'], groupBy: 'product_id' })).rows[0]?.product_id, '9007199254740993');
+});
