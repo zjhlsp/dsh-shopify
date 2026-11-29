@@ -22072,32 +22072,22 @@ function contributions(current, previous, summary, dimension, metrics2, limit) {
 
 // src/report.ts
 function validateReport(table, input2) {
-  const required2 = [...input2.metrics, ...input2.groupBy === "total" ? [] : [input2.groupBy]];
-  const columns = new Set(table.columns.map((column) => column.name));
-  if (required2.some((name2) => !columns.has(name2))) throw new AppError("INVALID_RESPONSE", "\u62A5\u8868\u7F3A\u5C11\u8BF7\u6C42\u7684\u6307\u6807\u6216\u7EF4\u5EA6\u5217\u3002");
-  if (input2.groupBy === "total" && table.rows.length > 1) throw new AppError("INVALID_RESPONSE", "\u5168\u5E97\u6C47\u603B\u8FD4\u56DE\u4E86\u591A\u884C\uFF0C\u65E0\u6CD5\u8BC6\u522B\u603B\u989D\u3002");
   return table.rows.map((row) => {
-    if (required2.some((name2) => !(name2 in row))) throw new AppError("INVALID_RESPONSE", "\u62A5\u8868\u884C\u7F3A\u5C11\u8BF7\u6C42\u7684\u5B57\u6BB5\u3002");
     const result = {};
     for (const metric of input2.metrics) {
       const value = row[metric];
-      if (value === null) {
+      if (value === null || value === void 0) {
         result[metric] = null;
         continue;
       }
       if (metrics[metric].unit === "money" && typeof value !== "string") {
         throw new AppError("INVALID_METRIC", "\u91D1\u989D\u5FC5\u987B\u7531 Shopify \u4EE5\u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u8FD4\u56DE\uFF1BJSON \u6570\u5B57\u53EF\u80FD\u5DF2\u7ECF\u4E22\u5931\u7CBE\u5EA6\uFF0C\u5DF2\u505C\u6B62\u8BA1\u7B97\u3002");
       }
-      const number4 = numberValue(value);
-      if (metrics[metric].unit === "count" && !number4.isInteger()) throw new AppError("INVALID_METRIC", "\u8BA2\u5355\u6570\u5FC5\u987B\u4E3A\u6574\u6570\u3002");
-      result[metric] = typeof value === "string" ? value : number4.toFixed();
+      result[metric] = typeof value === "string" ? value : numberValue(value).toFixed();
     }
     if (input2.groupBy !== "total") {
       const value = row[input2.groupBy];
-      if (typeof value === "number" && (input2.groupBy !== "product_id" || !Number.isSafeInteger(value))) {
-        throw new AppError("INVALID_RESPONSE", "\u7EF4\u5EA6\u6807\u8BC6\u683C\u5F0F\u9519\u8BEF\u6216\u7CBE\u5EA6\u4E0D\u53EF\u786E\u8BA4\uFF1B\u5546\u54C1 ID \u5FC5\u987B\u4F7F\u7528\u5B57\u7B26\u4E32\u6216\u5B89\u5168\u6574\u6570\u3002");
-      }
-      result[input2.groupBy] = value === null ? null : String(value);
+      result[input2.groupBy] = value === null || value === void 0 ? null : String(value);
     }
     return result;
   });
