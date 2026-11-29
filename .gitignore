@@ -4,5 +4,6 @@ dist/
 .env.*
 !.env.example
 .superpowers/
+.local/
 *.log
 .DS_Store
