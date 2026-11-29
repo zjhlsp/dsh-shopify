@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "shopify": {
+      "command": "/opt/homebrew/bin/node",
+      "args": [
+        "/Users/jacob/Workspace/project/dsh/dsh-shopify/dist/cli.js",
+        "serve",
+        "--env-file",
+        "/Users/jacob/Workspace/project/dsh/dsh-shopify/.env"
+      ]
+    }
+  }
+}

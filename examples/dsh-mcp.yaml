@@ -1,0 +1,14 @@
+# Merge this entry into your DSH plugin configuration, or use the MCP Settings UI.
+# Change paths if moving the repository. Never put the Access Token here.
+- id: mcp-shopify
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: shopify
+    transport: stdio
+    command: /opt/homebrew/bin/node
+    args:
+      - /Users/jacob/Workspace/project/dsh/dsh-shopify/dist/cli.js
+      - serve
+      - --env-file
+      - /Users/jacob/Workspace/project/dsh/dsh-shopify/.env
+    toolCallTimeoutMs: 120000
