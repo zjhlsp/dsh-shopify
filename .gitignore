@@ -1,5 +1,5 @@
 node_modules/
-dist/
+# dist/ is committed so DSH can install directly from Git without build scripts.
 .env
 .env.*
 !.env.example

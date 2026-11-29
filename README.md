@@ -4,7 +4,15 @@
 
 ## 安装与使用
 
-适配 DSH 0.2.2-rc.5。在「插件 → 添加插件」输入构建好的本地 dsh-shopify-0.2.0.tgz 路径，安装并启用，打开插件详情页点击「验证并保存」。用户不需要编辑环境文件或额外安装 Node.js。
+适配 DSH 0.2.2-rc.5。在「插件 → 添加插件」输入：
+
+```text
+github:zjhlsp/dsh-shopify#main
+```
+
+安装并启用后，打开「Shopify 报表助手」详情页，填写店铺域名和 Admin API Token，点击「验证并保存」。用户不需要编辑环境文件或额外安装 Node.js。仓库包含编译产物，无需安装时执行源码构建；也支持安装本地 `dsh-shopify-0.2.0.tgz`。
+
+需要固定版本时，将 `#main` 替换为完整提交 SHA。Git 仓库用于分发插件，店铺和 Token 始终在 DSH 本机配置，不提交到仓库。
 
 完整步骤见 [桌面插件指南](docs/desktop-plugin.md)。本插件尚未发布到公共 npm 或插件索引。
 
@@ -20,6 +28,8 @@
 ## 本地开发
 
 需要 Node.js 22+。运行 npm ci、npm run check，再运行 npm run pack:plugin；安装包生成在 .local/ 下。开发与打包不会自动发布。
+
+修改源码后需一并提交 `npm run build` 生成的 `dist/`。CI 会检查类型、测试、构建及已提交产物是否一致，防止 Git 安装拿到过期代码。
 
 原有 stdio MCP 和 doctor CLI 保留，开发说明见仓库中的 docs/mcp-development.md。桌面插件直接调用共享数据层，不依赖 MCP 子进程。
 

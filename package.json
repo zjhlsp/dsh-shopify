@@ -2,6 +2,10 @@
   "name": "dsh-shopify",
   "version": "0.2.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjhlsp/dsh-shopify.git"
+  },
   "description": "Native DeepSeek Harness plugin: configure a Shopify store and query read-only sales analytics",
   "type": "module",
   "engines": {

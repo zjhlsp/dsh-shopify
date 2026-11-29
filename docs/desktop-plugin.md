@@ -7,10 +7,22 @@
 兼容版本：DeepSeek Harness `0.2.2-rc.5`。其他版本尚未验证。
 
 1. 打开 DSH 侧栏的「插件」，选择「添加插件」。
-2. 输入构建产物 `dsh-shopify-0.2.0.tgz` 的本地绝对路径，按 DSH 提示安装并启用。
+2. 输入 `github:zjhlsp/dsh-shopify#main`，按 DSH 提示安装并启用。也可以输入构建产物 `dsh-shopify-0.2.0.tgz` 的本地绝对路径。
 3. 打开「Shopify 报表助手」详情页，即可看到店铺配置表单。如果 DSH 提示需要重启，结束当前任务后重启应用。
 
 开发者在项目目录运行 `npm ci && npm run check && npm run pack:plugin` 生成 `.local/dsh-shopify-0.2.0.tgz`。本项目尚未发布到公共 npm 或插件索引；不要用裸包名安装一个未核实的同名包。
+
+### 从 Git 仓库安装
+
+仓库已包含 `dist/` 编译产物，不需要 `prepare` 安装脚本或手工配置构建白名单。DSH 仍需下载仓库和运行依赖；私有仓库要求本机 Git 已有读取权限。
+
+如果使用 CLI，可安装到指定 profile（将 `my-profile` 替换成自己的 profile 名）：
+
+```sh
+dsh plugin --profile my-profile add github:zjhlsp/dsh-shopify#main
+```
+
+为了复现已验证版本，可将 `#main` 换成完整提交 SHA。安装不会把店铺或 Token 写入 Git 仓库；凭据仍在下面的插件配置页填写。切换到新提交后，按 DSH 提示更新或重新安装，必要时重启。
 
 ## 连接店铺
 
