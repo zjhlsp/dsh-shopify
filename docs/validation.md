@@ -43,7 +43,7 @@
 ## 剩余验收
 
 - 以上核对是 API 查询之间的一致性验证，尚未人工比对 Shopify 后台可视报表。
-- 尚未完成 Harness 中的大模型端到端会话验收。
+- 原生插件的 DSH Web 会话验收已完成（见下文）；本机 Desktop profile 的原生插件安装和会话仍需在桌面端完成。
 - 不声称已验证多店铺、公开应用、OAuth、广告归因或付费需求。
 
 ## Harness 桌面接入（2026-11-29）
@@ -54,3 +54,21 @@
 - 额外 headless 测试在默认 API 路由报 `MISSING_CREDENTIAL`，使用桌面版相同账号模型选择后报 `ACCOUNT_SIGN_IN_REQUIRED`。没有复制账号凭据或修改账号验证策略。
 - 界面控制工具返回 `Computer Use permissions are not granted`。未绕过系统界面控制权限；无法自动发送桌面验收对话。
 - 已准备 `docs/harness-quickstart.md`，包含第一条查询、周期比较追问和排查步骤。桌面模型工具调用和最终答案的人工验收仍待完成。
+
+## 原生桌面插件 0.2.0（2026-11-29）
+
+- 交付改为 `dsh.bundle` 原生插件，含 Host 工具与 Client 配置页，现有 MCP CLI 保留兼容。源码接口按 `dsh-v0.2.2-rc.5` 核对。
+- 用户已明确要求原生安装、店铺和 Token 配置后直接使用；沿用此授权实施，不重复设计确认。
+- `npm run check`：42 项测试通过，Host/Client TypeScript 检查和构建通过。
+- 独立代码审查发现旧凭据损坏导致无法输入新凭据恢复的 P2 问题；先复现，再修复并补上回归测试。
+- 实际 DSH 集成发现 Zod JSON Schema 带有不可枚举的函数属性，模型工具投影拒绝；改为纯 JSON 数据，并通过真实 Cordis + DSH ToolsService 测试原生 schema 投影和卸载撤销。
+- 使用本机 DSH 自带 CLI、独立 DSH_HOME 和测试 profile 安装 tgz，启动同版本官方 Web 界面。未替换用户 Desktop profile 的现有设置或旧 MCP 服务。
+- 配置接口以真实授权完成店铺身份和报表验证、保存及只读状态回读。回读不包含 Token；未登录 POST 返回 HTTP 401。凭据文件权限为 0600。
+- 通过 Host 注册表调用四个原生工具中的目录、状态和查询，昨日净销售额/订单数/客单价真实查询成功。所有四个工具均可被模型端 schema 枚举。
+- 停用 bundle 后，四个工具全部撤销，配置接口返回 HTTP 404；重新启用后报表状态验证成功。重启隔离 Host 后配置保留。
+- 通过 Chrome 对官方 DSH Web 页面进行 UI 验收：插件列表与详情表单出现，非法域名提交显示明确错误；已保存的店铺状态可读，Token 输入为空；点击“检查连接”显示报表权限验证成功。该结果不冒充 Electron 桌面窗口点击验收。
+- 2026-11-29 17:23（北京时间），在隔离 DSH Web 会话使用 DeepSeek-V4.1-Flash 完成昨日经营指标问答，轨迹明确显示 `shopify_get_data_status`、`shopify_get_metric_catalog`、`shopify_query_metrics` 三次原生调用。答案附日期、币种、时区、查询时间及缓存/水位警告。未读取本地文件，不复制模型账号凭据。
+- 业务结果留在 `.local/plugin-live-validation.json` 和 `.local/plugin-native-tools-validation.json`，不提交或打包。
+- 安装包经过白名单审查，排除 `.env`、`.local`、测试适配器和真实凭据。未发布 npm 或插件市场。
+
+剩余限制：Electron 桌面端仍需用户通过“添加插件”安装最终包；Shopify 后台可视报表人工对账尚未完成。DSH Web 与 Desktop 共用插件与 UI 接口，但两者验收状态分别记录。
